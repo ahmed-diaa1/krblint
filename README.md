@@ -50,6 +50,7 @@ krblint -strict -f ./krb5.conf   # fail on any finding, for CI
 | `-f` | `/etc/krb5.conf` | the file to lint |
 | `-json` | off | print the findings as JSON |
 | `-strict` | off | exit non-zero on any finding, not only on high ones |
+| `-version` | off | print the version and exit |
 
 Exit codes: `0` when there are no high findings, `1` when there is at least one (or any finding under `-strict`), `2` when the file cannot be read or parsed. That makes it usable as a check in a configuration pipeline.
 

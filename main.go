@@ -26,6 +26,11 @@ func main() {
 	}
 	flag.Parse()
 
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+
 	f, err := os.Open(*file)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "krblint: %v\n", err)
