@@ -50,6 +50,8 @@ krblint -strict -f ./krb5.conf   # fail on any finding, for CI
 | `-f` | `/etc/krb5.conf` | the file to lint |
 | `-json` | off | print the findings as JSON |
 | `-strict` | off | exit non-zero on any finding, not only on high ones |
+| `-resolve` | off | also check that every `kdc` and `admin_server` hostname resolves |
+| `-timeout` | 5s | DNS timeout per host under `-resolve` |
 | `-version` | off | print the version and exit |
 
 Exit codes: `0` when there are no high findings, `1` when there is at least one (or any finding under `-strict`), `2` when the file cannot be read or parsed. That makes it usable as a check in a configuration pipeline.
@@ -70,7 +72,9 @@ Exit codes: `0` when there are no high findings, `1` when there is at least one 
 
 ## Limits
 
-It reads the file and nothing else. It does not contact the KDC, so it cannot tell you that the realm name is right but the KDC is not listening, or that the enctype list is fine but the KDC has it disabled anyway. The two together are what actually break authentication.
+It reads the file and nothing else, unless you pass `-resolve`. It never contacts the KDC, so it cannot tell you that the realm name is right but the KDC is not listening, or that the enctype list is fine but the KDC has it disabled anyway. The two together are what actually break authentication.
+
+`-resolve` is the one thing it can check over the network, and it is opt-in because it needs DNS: every `kdc` and `admin_server` hostname is looked up, and one that does not resolve is reported. A typo in a KDC hostname is invisible in the file and obvious there. It still does not speak Kerberos, so a host that resolves and is not listening still looks fine.
 
 The parser handles the format as it appears in practice: sections, nested blocks, `#` and `;` comments, and keys with several whitespace-separated values. Macros, includes and environment expansion are not resolved, so a value that depends on one is checked as written.
 
@@ -83,6 +87,8 @@ go test ./...
 ```
 
 The parser tests cover nested realm blocks, comments, and the two malformed shapes it rejects. The lint tests run against two fixtures: `testdata/good.conf`, which must produce no findings, and `testdata/broken.conf`, which must produce the five specific problems above and put the high ones first. There are also tests for a config with no `[libdefaults]` at all, for the lifetime parser across `h` and `d` suffixes, and for a KDC written without a port being reported as low severity.
+
+The resolver check is tested with the lookup function swapped for a stub, so it runs with no network: a host that answers, a host that does not, two KDCs on one line, and a config with no realms at all.
 
 ## Licence
 

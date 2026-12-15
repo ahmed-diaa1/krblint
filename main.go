@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/ahmed-diaa1/krblint/krb"
 )
@@ -15,6 +16,8 @@ func main() {
 		file    = flag.String("f", "/etc/krb5.conf", "krb5.conf to lint")
 		jsonOut = flag.Bool("json", false, "print the findings as JSON")
 		strict  = flag.Bool("strict", false, "exit non-zero on any finding, not only on high ones")
+		resolve = flag.Bool("resolve", false, "also check that every kdc and admin_server hostname resolves")
+		timeout = flag.Duration("timeout", 5*time.Second, "DNS timeout per host under -resolve")
 	)
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -45,6 +48,11 @@ func main() {
 	}
 	findings := krb.Lint(cfg)
 
+	var targets []krb.ResolveTarget
+	if *resolve {
+		targets = krb.Resolve(cfg, *timeout)
+	}
+
 	if *jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -52,7 +60,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "krblint: %v\n", err)
 			os.Exit(1)
 		}
-	} else if len(findings) == 0 {
+	} else if len(findings) == 0 && len(targets) == 0 {
 		fmt.Printf("%s: nothing to report\n", *file)
 	} else {
 		for _, f := range findings {
@@ -68,6 +76,25 @@ func main() {
 		fmt.Printf("\n%d findings\n", len(findings))
 	}
 
+	if len(targets) > 0 {
+		fmt.Println("\nResolved hosts")
+		for _, t := range targets {
+			switch {
+			case t.Error != "":
+				fmt.Printf("  %-40s DOES NOT RESOLVE: %s\n", t.Host, t.Error)
+			case t.Port != "":
+				fmt.Printf("  %-40s %s (port %s)\n", t.Host, t.Address, t.Port)
+			default:
+				fmt.Printf("  %-40s %s\n", t.Host, t.Address)
+			}
+		}
+	}
+
+	for _, t := range targets {
+		if t.Error != "" {
+			os.Exit(1)
+		}
+	}
 	for _, f := range findings {
 		if f.Severity == krb.High || (*strict && len(findings) > 0) {
 			os.Exit(1)
